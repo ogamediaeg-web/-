@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سنتر النور - مسح QR الريسبشن وحجز المحاضرات</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body {
+      margin: 0;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px;
+    }
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+    .header {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .header h1 {
+      margin: 0 0 6px 0;
+      font-size: 20px;
+      color: #38bdf8;
+    }
+    .header p {
+      margin: 0;
+      color: #cbd5e1;
+      font-size: 13px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .card h3 {
+      margin: 0 0 8px 0;
+      font-size: 16px;
+      color: #f8fafc;
+    }
+    .meta {
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    .price {
+      font-size: 14px;
+      font-weight: bold;
+      color: #38bdf8;
+      margin: 10px 0;
+    }
+    .old-price {
+      text-decoration: line-through;
+      color: #94a3b8;
+      font-size: 12px;
+      margin-right: 6px;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    .btn-primary {
+      background: #0ea5e9;
+      color: #fff;
+      width: 100%;
+    }
+    .btn-secondary {
+      background: #334155;
+      color: #f8fafc;
+    }
+    .btn-danger {
+      background: #dc2626;
+      color: #fff;
+    }
+    .reception-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .reception-top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      align-items: center;
+    }
+    .qr-panel {
+      background: #ffffff;
+      color: #0f172a;
+      padding: 12px;
+      border-radius: 12px;
+      text-align: center;
+      min-width: 196px;
+    }
+    .qr-label {
+      font-size: 11px;
+      font-weight: bold;
+      margin-top: 6px;
+      letter-spacing: 0.5px;
+    }
+    .scanner-panel {
+      flex: 1;
+      min-width: 260px;
+    }
+    .badge {
+      display: inline-block;
+      background: #0369a1;
+      color: #e0f2fe;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    video {
+      display: none;
+    }
+    #scanCanvas {
+      width: 100%;
+      max-width: 420px;
+      border-radius: 10px;
+      border: 2px solid #38bdf8;
+      background: #000;
+      margin-top: 12px;
+      display: none;
+    }
+    .status-box {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.6;
+      display: none;
+    }
+    .status-ok {
+      display: block;
+      background: #064e3b;
+      border: 1px solid #10b981;
+      color: #ecfdf5;
+    }
+    .status-err {
+      display: block;
+      background: #450a0a;
+      border: 1px solid #ef4444;
+      color: #fef2f2;
+    }
+    .status-info {
+      display: block;
+      background: #172554;
+      border: 1px solid #3b82f6;
+      color: #eff6ff;
+    }
+    .booking-log {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>سنتر النور — حجز المحاضرات وتسجيل وصول الريسبشن</h1>
+      <p>افتح الصفحة على الموبايل، ثم اضغط على «فتح الكاميرا لمسح QR الريسبشن» ووجّه الكاميرا نحو رمز QR.</p>
+    </div>
+
+    <div class="grid" id="coursesGrid"></div>
+
+    <div class="reception-box">
+      <div class="reception-top">
+        <div class="qr-panel">
+          <canvas id="qrDisplayCanvas" width="168" height="168"></canvas>
+          <div class="qr-label">ALNOOR RECEPTION QR</div>
+        </div>
+
+        <div class="scanner-panel">
+          <span class="badge">مكتب الريسبشن - سنتر النور</span>
+          <h2 style="margin: 4px 0 6px 0; font-size: 18px;">وصلت السنتر؟ افتح الكاميرا وامسح QR الريسبشن</h2>
+          <p style="margin: 0; color: #cbd5e1; font-size: 13px;">
+            يتم فحص صور الكاميرا لحظياً عبر مكتبة <strong>jsQR</strong> لضمان القراءة على مختلف المتصفحات.
+          </p>
+
+          <div class="actions">
+            <button class="btn-secondary" id="startScanBtn" type="button">فتح الكاميرا لمسح QR الريسبشن</button>
+            <button class="btn-danger" id="stopScanBtn" type="button" style="display:none;">إيقاف الكاميرا</button>
+            <button class="btn-secondary" id="simScanBtn" type="button">محاكاة مسح QR</button>
+          </div>
+
+          <video id="video" playsinline muted></video>
+          <canvas id="scanCanvas"></canvas>
+
+          <div id="statusBox" class="status-box"></div>
+          <div id="bookingLog" class="booking-log"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const RECEPTION_QR_PAYLOAD = "SINQIX|ALNOOR|RECEPTION|CHECKIN";
+
+    const courses = [
+      { id: 1, title: "محاسبة مالية - أ. محمود عبد السلام", schedule: "السبت - الساعة 2:00 ظهراً | قاعة A1", seats: 18, price: 80, oldPrice: null },
+      { id: 2, title: "ضرائب وتأمينات - أ. سارة منصور", schedule: "الأحد - الساعة 4:30 عصراً | قاعة B2", seats: 7, price: 75, oldPrice: null },
+      { id: 3, title: "إكسل وتقارير إدارية - د/ كريم المنشاوي", schedule: "الأربعاء - الساعة 1:00 ظهراً | المدرج الرئيسي", seats: 12, price: 140, oldPrice: 180 }
+    ];
+
+    let checkedInCode = null;
+    let stream = null;
+    let animFrameId = null;
+    let scanning = false;
+
+    const gridEl = document.getElementById("coursesGrid");
+    const videoEl = document.getElementById("video");
+    const scanCanvas = document.getElementById("scanCanvas");
+    const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+    const startBtn = document.getElementById("startScanBtn");
+    const stopBtn = document.getElementById("stopScanBtn");
+    const simBtn = document.getElementById("simScanBtn");
+    const statusBox = document.getElementById("statusBox");
+    const bookingLog = document.getElementById("bookingLog");
+
+    function showStatus(type, html) {
+      statusBox.className = "status-box " + type;
+      statusBox.innerHTML = html;
+    }
+
+    function renderQRCode() {
+      const canvas = document.getElementById("qrDisplayCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (typeof window.qrcode === "function") {
+        try {
+          const qr = window.qrcode(0, "M");
+          qr.addData(RECEPTION_QR_PAYLOAD);
+          qr.make();
+          const count = qr.getModuleCount();
+          const quietZone = 4;
+          const totalModules = count + quietZone * 2;
+          const cellSize = canvas.width / totalModules;
+
+          ctx.fillStyle = "#000000";
+          for (let r = 0; r < count; r++) {
+            for (let c = 0; c < count; c++) {
+              if (qr.isDark(r, c)) {
+                const x = Math.floor((c + quietZone) * cellSize);
+                const y = Math.floor((r + quietZone) * cellSize);
+                const w = Math.ceil(cellSize);
+                const h = Math.ceil(cellSize);
+                ctx.fillRect(x, y, w, h);
+              }
+            }
+          }
+          return;
+        } catch (e) {}
+      }
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 12px Tahoma, Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("QR UNAVAILABLE", canvas.width / 2, canvas.height / 2 - 6);
+      ctx.font = "11px Tahoma, Arial";
+      ctx.fillText("Use Simulation", canvas.width / 2, canvas.height / 2 + 12);
+    }
+
+    function renderCourses() {
+      gridEl.innerHTML = "";
+      courses.forEach((c) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <h3>${c.title}</h3>
+          <div class="meta">${c.schedule}</div>
+          <div class="meta">المقاعد المتبقية: <strong id="seats-${c.id}">${c.seats}</strong> مقعد</div>
+          <div class="price">
+            تكلفة المحاضرة: ${c.price} جنيه
+            ${c.oldPrice ? `<span class="old-price">${c.oldPrice} جنيه</span>` : ""}
+          </div>
+          <button class="btn-primary" type="button" onclick="bookCourse(${c.id})">احجز الآن</button>
+        `;
+        gridEl.appendChild(card);
+      });
+    }
+
+    function confirmCheckIn(sourceText) {
+      if (!checkedInCode) {
+        checkedInCode = "CHK-" + Math.floor(1000 + Math.random() * 9000);
+      }
+      showStatus(
+        "status-ok",
+        `<strong>تم مسح QR الريسبشن بنجاح!</strong> (${sourceText})<br>
+         تم تسجيل وصولك إلى سنتر النور — كود الحضور السريع: <strong>${checkedInCode}</strong>. يمكنك الآن حجز محاضرتك من الأعلى.`
+      );
+    }
+
+    window.bookCourse = function (courseId) {
+      const course = courses.find((item) => item.id === courseId);
+      if (!course) return;
+      if (!checkedInCode) {
+        showStatus(
+          "status-err",
+          "يرجى مسح QR الريسبشن أولاً (أو الضغط على محاكاة مسح QR) لتأكيد تسجيل وصولك قبل إتمام الحجز."
+        );
+        return;
+      }
+      if (course.seats <= 0) {
+        showStatus("status-err", "عذراً، نفدت المقاعد المتاحة لهذه المحاضرة.");
+        return;
+      }
+      course.seats -= 1;
+      document.getElementById("seats-" + course.id).textContent = course.seats;
+      const ticketCode = "TKT-" + Math.floor(10000 + Math.random() * 90000);
+      bookingLog.innerHTML = `آخر حجز مؤكد: <strong>${course.title}</strong> | رقم التذكرة: <strong>${ticketCode}</strong> | كود الحضور: <strong>${checkedInCode}</strong>`;
+      showStatus(
+        "status-ok",
+        `تم تأكيد حجز <strong>${course.title}</strong> بنجاح! رقم التذكرة: <strong>${ticketCode}</strong>.`
+      );
+    };
+
+    async function startScanner() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showStatus("status-err", "المتصفح الحالي لا يدعم تشغيل الكاميرا عبر getUserMedia.");
+        return;
+      }
+      if (typeof window.jsQR !== "function") {
+        showStatus("status-err", "تعذر تحميل مكتبة jsQR. تأكد من الاتصال بالإنترنت أو استخدم زر المحاكاة.");
+        return;
+      }
+
+      try {
+        stopScanner(false);
+        showStatus("status-info", "جاري طلب إذن الكاميرا وبدء المسح...");
+
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        scanning = true;
+        startBtn.style.display = "none";
+        stopBtn.style.display = "inline-block";
+        scanCanvas.style.display = "block";
+
+        tickScan();
+      } catch (err) {
+        showStatus(
+          "status-err",
+          "تعذر فتح الكاميرا: تأكد من السماح بالوصول للكاميرا في إعدادات المتصفح وفتح الرابط عبر HTTPS."
+        );
+      }
+    }
+
+    function tickScan() {
+      if (!scanning) return;
+
+      if (videoEl.readyState === videoEl.HAVE_ENOUGH_DATA) {
+        const w = videoEl.videoWidth;
+        const h = videoEl.videoHeight;
+        if (w > 0 && h > 0) {
+          scanCanvas.width = w;
+          scanCanvas.height = h;
+          scanCtx.drawImage(videoEl, 0, 0, w, h);
+          const imageData = scanCtx.getImageData(0, 0, w, h);
+          const code = window.jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: "attemptBoth"
+          });
+
+          if (code && code.data) {
+            stopScanner(false);
+            confirmCheckIn("تمت القراءة عبر jsQR: " + code.data);
+            return;
+          }
+        }
+      }
+
+      animFrameId = requestAnimationFrame(tickScan);
+    }
+
+    function stopScanner(updateMsg = true) {
+      scanning = false;
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+        stream = null;
+      }
+      scanCanvas.style.display = "none";
+      startBtn.style.display = "inline-block";
+      stopBtn.style.display = "none";
+      if (updateMsg) {
+        showStatus("status-info", "تم إيقاف الكاميرا.");
+      }
+    }
+
+    startBtn.addEventListener("click", startScanner);
+    stopBtn.addEventListener("click", () => stopScanner(true));
+    simBtn.addEventListener("click", () => {
+      stopScanner(false);
+      confirmCheckIn("محاكاة: " + RECEPTION_QR_PAYLOAD);
+    });
+
+    renderQRCode();
+    renderCourses();
+  </script>
+</body>
+</html>
